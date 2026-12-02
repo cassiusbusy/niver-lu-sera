@@ -576,10 +576,10 @@ function updateSab(dt) {
     if (k === 'sereio') { sereio.inPool = false; }
     if (k === 'careca') { careca.charge = CH; careca.zapT = 0; say('⚡ O careca está carregando um raio... e está mirando no bolo!', CH); }
     if (k === 'falso') { glitch = 0.5; sfx('bad'); }
-    if (k === 'dancer') say('Lá vem o Tio Cá dançando... 🕺', 2);
+    if (k === 'dancer') say('Rickrolling no passo do jamal... 🕺', 2);
     if (k === 'lhama') say('A lhama está pulando pro bolo!', 2);
-    if (k === 'sereio') say('O sereio pulou da piscina!', 2);
-    if (k === 'cavalo') { say('Olha o Cavalo Junino trotando pro bolo! 🐴', 2); cavalo.bub = 'Anarriê!'; cavalo.bubLeft = 1.6; }
+    if (k === 'sereio') say('O barba negra pulou da piscina!', 2);
+    if (k === 'cavalo') { say('JAAAAMES BAXTER! 🐴', 2); cavalo.bub = 'Anarriê!'; cavalo.bubLeft = 1.6; }
   }
   if (k === 'falso') {
     if (!sab.hit && sab.t > 0.6) { sab.hit = true; sfx('poof'); knockOff(true); say('Ihhh... esse 4 era FALSO! 😜', 2.6); }
@@ -601,8 +601,8 @@ function updateSab(dt) {
     if (!sab.hit) {
       sab.hit = true; knockOff(false);
       if (k === 'lhama') { sfx('boing'); say(lhama.stage >= 5 ? 'A LHAMADEIRA TORRADEIRA roubou o 4!' : 'A lhama deu um coice no 4!', 3); }
-      if (k === 'sereio') { sfx('splash'); burst(CAKE.x, CAKE_BASE - 130, ['#5ad1ff', '#bff0ff', '#fff'], 40, 280); say('SPLASH! O sereio espirrou água e o 4 escorregou!', 3); }
-      if (k === 'dancer') { sfx('boing'); say('O Tio Cá veio dançando e chutou o 4! 🕺', 3); }
+      if (k === 'sereio') { sfx('splash'); burst(CAKE.x, CAKE_BASE - 130, ['#5ad1ff', '#bff0ff', '#fff'], 40, 280); say('SPLASH! O barba negra espirrou água e o 4 escorregou!', 3); }
+      if (k === 'dancer') { sfx('boing'); say('Never get you down! 🕺', 3); }
       if (k === 'cavalo') { sfx('boing'); tone(700, 0.25, 'sawtooth', 0.05, 0.05, 300); say('O Cavalo Junino deu um coice no 4! 🐴🌽', 3); }
     }
     const q = Math.min(1, (sab.t - go) / back);
@@ -691,7 +691,7 @@ function updatePrank(dt) {
     }
     if (!careca.hat) {
       careca.cd -= dt;
-      if (careca.cd <= 0 && careca.charge <= 0) { careca.charge = CH; careca.zapT = 0; careca.cd = rand(9, 12); say('⚡ O careca está carregando um raio... FOGE!', CH); }
+      if (careca.cd <= 0 && careca.charge <= 0) { careca.charge = CH; careca.zapT = 0; careca.cd = rand(9, 12); say('⚡ A mente brilhante está carregando um raio... FOGE!', CH); }
     }
   }
   if (careca.charge > 0) {
@@ -746,7 +746,7 @@ function updatePrank(dt) {
     clampArea(cavalo); pushOutCake(cavalo);
   }
   cavalo.bubLeft = Math.max(0, cavalo.bubLeft - dt); cavalo.bubT -= dt;
-  if (cavalo.bubT <= 0) { cavalo.bubT = rand(5, 8); cavalo.bub = pick(['Anarriê!', 'Olha a cobra!', 'É mentira!', 'Balancê!', 'Olha a chuva!', 'Iiirrrrí!']); cavalo.bubLeft = 1.8; }
+  if (cavalo.bubT <= 0) { cavalo.bubT = rand(5, 8); cavalo.bub = pick(['Anarriê!', 'Olha o brainrot!', 'É mentira!', 'Balancê!', 'Olha a chuva!', 'Iiirrrrí!']); cavalo.bubLeft = 1.8; }
 
   // sereio
   sereio.splashT -= dt;
@@ -763,7 +763,7 @@ function finishPrank() {
   state = 'final'; winT = 0; winShown = false; stopMusic();
   burst(slotX(1), CAKE_BASE - 140, DIGIT_COL, 40, 320);
   say('42 no bolo! 🎉', 6);
-  $('finalTxt').textContent = `Você achou o 4 verdadeiro depois de ${N4} tentativas. 42 é o sentido da vida, mas esse jogo não fez sentido algum!`;
+  $('finalTxt').textContent = `Você achou o 4 verdadeiro depois de ${N4} tentativas. 42 é o sentido da vida, mas esse jogo não fez sentido algum! - Pergunte sobre a data e o local por whatsapp`;
   setTimeout(() => sfx('win'), 350);
   setTimeout(() => { if (state === 'final') playOpt(audFinal); }, 1500);
 }
