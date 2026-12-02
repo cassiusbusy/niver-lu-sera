@@ -28,6 +28,9 @@
   #cap span{display:inline-block;padding-left:100%;animation:marq 9s linear infinite}
   @keyframes marq{to{transform:translateX(-100%)}}
   @media (prefers-reduced-motion:reduce){#cap span{animation:none;padding-left:0}}
+  #pad{position:fixed;left:max(18px,env(safe-area-inset-left));bottom:max(18px,env(safe-area-inset-bottom));width:132px;height:132px;border-radius:50%;background:rgba(27,16,54,.45);border:3px solid rgba(255,255,255,.4);z-index:5;touch-action:none;box-shadow:inset 0 0 0 10px rgba(255,255,255,.06)}
+  #pad::before{content:'▲';position:absolute;inset:0;display:grid;place-items:start center;padding-top:6px;color:rgba(255,255,255,.45);font-size:12px}
+  #knob{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff3b0,#ffd93d 55%,#d9a400);box-shadow:0 5px 0 rgba(0,0,0,.35);pointer-events:none}
   #skip{position:fixed;right:14px;top:14px;z-index:8;font-family:'Press Start 2P',monospace;font-size:11px;padding:10px 12px;border:0;border-radius:6px;background:#ffffffcc;color:#2a1a4a;cursor:pointer}
   #aviso{background:repeating-linear-gradient(45deg,#ffd93d 0 26px,#1b1036 26px 52px)}
   #aviso .card{background:#1b1036;border:4px solid #ffd93d;border-radius:14px;padding:clamp(18px,3vw,34px);display:flex;flex-direction:column;align-items:center;gap:14px;max-width:640px;animation:pop .5s ease-out}
@@ -36,6 +39,18 @@
   @keyframes pop{from{transform:scale(.4) rotate(-6deg)}to{transform:scale(1) rotate(0)}}
   @keyframes blink{50%{opacity:.2}}
   @media (prefers-reduced-motion:reduce){#aviso .card,#aviso .tag{animation:none}}
+  .overlay{overflow-y:auto;justify-content:safe center;touch-action:pan-y}
+  @media (max-height:520px){
+    .overlay{gap:7px;padding:10px 16px}
+    h1{font-size:15px;text-shadow:2px 2px 0 #e8457a}
+    p{font-size:13px;line-height:1.35}
+    .tip{padding:5px 9px;font-size:12px;max-width:200px}
+    button.big{padding:11px 20px;font-size:12px;box-shadow:0 4px 0 #2a8a3c}
+    #aviso .card{gap:7px;padding:12px 16px}
+    #aviso h1{font-size:17px}
+    #pad{width:112px;height:112px}
+    #knob{width:50px;height:50px;margin:-25px 0 0 -25px}
+  }
 </style>
 </head>
 <body>
@@ -49,7 +64,7 @@
     <div class="tip"><b>Toons</b>Eles te empurram, e a vela que você estiver carregando cai.</div>
     <div class="tip"><b>Sr. Confete</b>Quando a luz apagar, ele anda. Com a luz acesa, ele congela.</div>
   </div>
-  <p class="small">Setas ou WASD no computador. No celular ou tablet, deite a tela e arraste o dedo.</p>
+  <p class="small">Setas ou WASD no computador. No celular ou tablet, deite a tela e use o joystick no canto (ou arraste o dedo).</p>
   <button class="big" id="play">JOGAR</button>
 </div>
 
@@ -70,12 +85,13 @@
 
 <div id="final" class="overlay win hidden">
   <h1>VOCÊ FOI TROLLADA! 😜</h1>
-  <p><b>Feliz 42, Tio Cá!</b> <span id="finalTxt"></span></p>
+  <p id="finalTxt"></p>
   <button class="big" id="again">JOGAR DE NOVO</button>
 </div>
 
 <div id="vidwrap" class="hidden"><video id="vid" playsinline preload="auto"></video><div id="cap"><span>O TIO CÁ NUNCA VAI DESISTIR DE VOCÊ... NEM DO 42! 🎂🕺 &nbsp;&nbsp;★&nbsp;&nbsp; O TIO CÁ NUNCA VAI DESISTIR DE VOCÊ... NEM DO 42! 🎂🕺 &nbsp;&nbsp;★&nbsp;&nbsp;</span></div></div>
 <button id="skip" class="hidden">PULAR ▶▶</button>
+<div id="pad" class="hidden" aria-label="Joystick"><div id="knob"></div></div>
 <button id="mute" aria-label="Som">🔊</button>
 
 <script>
@@ -150,7 +166,8 @@ function audioOn() {
   if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { ac = null; } }
   if (ac && ac.state === 'suspended') ac.resume().catch(() => {});
 }
-function tone(f, d, type = 'square', v = 0.07, delay = 0, slide) {
+let musicBus = null;
+function tone(f, d, type = 'square', v = 0.07, delay = 0, slide, bus) {
   if (!ac || muted) return;
   const o = ac.createOscillator(), g = ac.createGain();
   const t0 = ac.currentTime + Math.max(0, delay);
@@ -159,7 +176,8 @@ function tone(f, d, type = 'square', v = 0.07, delay = 0, slide) {
   if (slide) o.frequency.exponentialRampToValueAtTime(slide, t0 + d);
   g.gain.setValueAtTime(v, t0);
   g.gain.exponentialRampToValueAtTime(0.0001, t0 + d);
-  o.connect(g).connect(ac.destination);
+  if (bus && !musicBus) { musicBus = ac.createGain(); musicBus.connect(ac.destination); }
+  o.connect(g).connect(bus ? musicBus : ac.destination);
   o.start(t0); o.stop(t0 + d + 0.03);
 }
 function sfx(n) {
@@ -179,7 +197,7 @@ function sfx(n) {
     case 'win': {
       // "Parabéns" melody (public domain tune)
       const n = [[392,.3],[392,.15],[440,.45],[392,.45],[523,.45],[494,.8],[392,.3],[392,.15],[440,.45],[392,.45],[587,.45],[523,.8]];
-      let tt = 0; for (const [f, d] of n) { tone(f, d * 0.95, 'triangle', 0.09, tt); tone(f / 2, d * 0.95, 'square', 0.025, tt); tt += d; }
+      let tt = 0; for (const [f, d] of n) { tone(f, d * 0.95, 'triangle', 0.09, tt, 0, true); tone(f / 2, d * 0.95, 'square', 0.025, tt, 0, true); tt += d; }
       break;
     }
   }
@@ -202,15 +220,36 @@ function startMusic() {
     const spb = 60 / 116 / 2;
     while (musicNext < ac.currentTime + 0.2) {
       const bar = Math.floor(musicStep / 8) % 4, i = musicStep % 8, d = musicNext - ac.currentTime;
-      tone(ROOTS[bar] * (i % 2 ? 2 : 1), 0.13, 'square', 0.03, d);
-      tone(CHORDS[bar][ARP[i]] * 2, 0.1, 'triangle', 0.028, d);
-      if (i % 4 === 0) tone(130, 0.18, 'sine', 0.12, d, 45);
-      if (i % 4 === 2) tone(220, 0.08, 'sawtooth', 0.018, d, 120);
+      tone(ROOTS[bar] * (i % 2 ? 2 : 1), 0.13, 'square', 0.03, d, 0, true);
+      tone(CHORDS[bar][ARP[i]] * 2, 0.1, 'triangle', 0.028, d, 0, true);
+      if (i % 4 === 0) tone(130, 0.18, 'sine', 0.12, d, 45, true);
+      if (i % 4 === 2) tone(220, 0.08, 'sawtooth', 0.018, d, 120, true);
       musicStep++; musicNext += spb;
     }
   }, 50);
 }
 function stopMusic() { mus.pause(); if (musicTimer) clearInterval(musicTimer); musicTimer = null; }
+
+// ---------- áudios opcionais (mandados pela Luiza) ----------
+function optAudio(src) { const a = new Audio(); a.ok = false; a.addEventListener('canplaythrough', () => { a.ok = true; }); a.addEventListener('error', () => { a.ok = false; }); a.src = src; a.load(); return a; }
+const audErrou = optAudio('brainroteiro.mp3'), audFinal = optAudio('avisofinal.mp3');
+let ducks = 0;
+function duck(on) {
+  ducks = Math.max(0, ducks + (on ? 1 : -1));
+  const low = ducks > 0;
+  if (ac && musicBus) musicBus.gain.setTargetAtTime(low ? 0.3 : 1, ac.currentTime, 0.08);
+  mus.volume = low ? 0.2 : 0.6;
+}
+function playOpt(a) {
+  if (!a.ok || muted) return false;
+  if (!a.paused && !a.ended) return true;   // deixa a fala terminar
+  try { a.currentTime = 0; } catch (_) {}
+  duck(true);
+  a.onended = a.onpause = () => { a.onended = a.onpause = null; duck(false); };
+  a.play().catch(() => { a.onended = a.onpause = null; duck(false); });
+  return true;
+}
+function wrongSound() { if (!playOpt(audErrou)) sfx('bad'); }
 
 // ---------- video ----------
 const vid = $('vid');
@@ -227,7 +266,8 @@ let player, candles = [], carrying, placed, toons, bot;
 let lightPhase, lightT, msgText = '', msgT = 0, shake = 0, glitch = 0, flash = 0, booT = 0, winT = 0, winShown = false;
 let particles = [];
 let videoT = 0, N4 = 0, round4 = 0, placed4 = false, sab = null, lastSab = null, real4T = 0, whiteT = 0, hintGiven = false;
-let careca = null, hats = [], heldHat = null, sereio = null, lhama = null, dancer = null;
+let carryCol = null, cakeCol = null;
+let cavalo = null, careca = null, hats = [], heldHat = null, sereio = null, lhama = null, dancer = null;
 const floorDots = Array.from({ length: 70 }, () => ({ x: rand(FLOOR.x0, FLOOR.x1), y: rand(FLOOR.y0 + 10, FLOOR.y1), c: pick(DIGIT_COL), s: rand(2, 4) }));
 const isPrank = () => state === 'prank' || state === 'final';
 
@@ -248,7 +288,7 @@ function reset() {
   lightPhase = 'on'; lightT = rand(8, 11);
   shake = glitch = flash = booT = winT = whiteT = 0; winShown = false;
   particles = [];
-  careca = null; hats = []; heldHat = null; sereio = null; lhama = null; dancer = null;
+  careca = null; hats = []; heldHat = null; sereio = null; lhama = null; dancer = null; cavalo = null;
   sab = null; lastSab = null; placed4 = false; round4 = 0; hintGiven = false;
   say('Oi, Luiza! Ache as velas 1 e 2 e coloque no bolo!', 4);
 }
@@ -263,8 +303,31 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
 let joy = null;
 function toLogical(e) { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; }
+let touchMode = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
+const pad = $('pad'), knob = $('knob');
+let padV = null;
+function padMove(e) {
+  if (!padV || e.pointerId !== padV.id) return;
+  const r = pad.getBoundingClientRect(), R = r.width / 2;
+  let dx = e.clientX - (r.left + R), dy = e.clientY - (r.top + R);
+  const m = Math.hypot(dx, dy);
+  if (m > R) { dx *= R / m; dy *= R / m; }
+  padV.x = dx / R; padV.y = dy / R;
+  knob.style.transform = `translate(${dx}px,${dy}px)`;
+}
+pad.addEventListener('pointerdown', e => {
+  audioOn(); touchMode = true; e.preventDefault();
+  padV = { id: e.pointerId, x: 0, y: 0 };
+  try { pad.setPointerCapture(e.pointerId); } catch (_) {}
+  padMove(e);
+});
+pad.addEventListener('pointermove', padMove);
+const padEnd = e => { if (padV && e.pointerId === padV.id) { padV = null; knob.style.transform = ''; } };
+pad.addEventListener('pointerup', padEnd);
+pad.addEventListener('pointercancel', padEnd);
 cv.addEventListener('pointerdown', e => {
   audioOn();
+  if (e.pointerType === 'touch') touchMode = true;
   const p = toLogical(e);
   joy = { id: e.pointerId, sx: p.x, sy: p.y, x: p.x, y: p.y };
   try { cv.setPointerCapture(e.pointerId); } catch (_) {}
@@ -280,6 +343,7 @@ function readInput() {
   if (keys.arrowright || keys.d) x++;
   if (keys.arrowup || keys.w) y--;
   if (keys.arrowdown || keys.s) y++;
+  if (padV && Math.hypot(padV.x, padV.y) > 0.15) { x = padV.x; y = padV.y; }
   if (joy) {
     const dx = joy.x - joy.sx, dy = joy.y - joy.sy, m = Math.hypot(dx, dy), R = joyRadius();
     if (m > R * 0.15) { const k = Math.min(1, m / R); x = dx / m * k; y = dy / m * k; }
@@ -311,7 +375,7 @@ function hitPlayer(src, kind) {
   if (carrying != null) {
     const d = carrying, from = { x: p.x, y: p.y - 30 };
     const sp = randomSpot(220);
-    candles.push({ d, x: sp.x, y: sp.y, cool: 0.9, ph: 0, fly: 0, from, real: true });
+    candles.push({ d, x: sp.x, y: sp.y, cool: 0.9, ph: 0, fly: 0, from, real: true, col: isPrank() ? carryCol : null });
     carrying = null;
     say(kind === 'bot' ? `BUUU! O Sr. Confete te assustou e a vela ${d} voou longe!` : kind === 'raio' ? `ZAP! O raio da careca te acertou e a vela ${d} caiu!` : `Um toon esbarrou em você! A vela ${d} caiu!`, 3.2);
   } else {
@@ -389,7 +453,7 @@ function updateGame(dt) {
       } else {
         const sp = randomSpot(170);
         c.from = { x: c.x, y: c.y - 20 }; c.fly = 0; c.x = sp.x; c.y = sp.y; c.cool = 1.2;
-        glitch = 0.45; sfx('bad');
+        glitch = 0.45; wrongSound();
         say(pick([`Hmm... essa é a vela ${c.d}. Não é essa!`, `Vela ${c.d}? Errou! Procure o 1 e o 2!`, `GL1TCH! A vela ${c.d} fugiu!`]), 2.8);
       }
       break;
@@ -456,7 +520,7 @@ function startPrank() {
   burst(slotX(1), CAKE_BASE - 140, ['#fff', '#ffd93d', DIGIT_COL[1]], 30, 300);
   particles.push(...Array.from({ length: 1 }, () => ({ x: slotX(1), y: CAKE_BASE - 150, vx: -260, vy: -420, life: 1.6, max: 1.6, col: DIGIT_COL[1], size: 10, grav: 500 })));
   candles = [];
-  for (let i = 0; i < 9; i++) { const p = randomSpot(130); candles.push({ d: 4, x: p.x, y: p.y, cool: 0, ph: Math.random() * 6, fly: 1, real: false }); }
+  for (let i = 0; i < 9; i++) { const p = randomSpot(130); candles.push({ d: 4, x: p.x, y: p.y, cool: 0, ph: Math.random() * 6, fly: 1, real: false, col: DIGIT_COL[i % 10] }); }
   shuffleReal();
   careca = { x: 860, y: 330, r: 18, hat: null, tgt: null, wt: 0, cd: rand(5, 7), charge: 0, moving: false, face: -1 };
   hats = [
@@ -465,6 +529,7 @@ function startPrank() {
   ].map(h => ({ ...h, ph: Math.random() * 6 }));
   sereio = { x: POOL.x, y: POOL.y, inPool: true, splashT: rand(3, 6) };
   lhama = { x: 320, y: 470, r: 18, hop: 0, hops: 0, stage: 0, face: 1, tgt: null };
+  cavalo = { x: 640, y: 180, r: 18, face: -1, tgt: null, bubT: rand(3, 5), bub: '', bubLeft: 0 };
   dancer = { x: DANCER_HOME.x, y: DANCER_HOME.y };
   lightPhase = 'on';
   player.inv = 1.5; player.stun = 0;
@@ -485,20 +550,20 @@ function knockOff(poof) {
   const from = { x: slotX(1), y: CAKE_BASE - 150 };
   if (poof) {
     burst(from.x, from.y, ['#ddd', '#aaa', '#fff'], 26, 160);
-    candles.push({ d: 4, x: sp.x, y: sp.y, cool: 0.6, ph: 0, fly: 1, real: false });
+    candles.push({ d: 4, x: sp.x, y: sp.y, cool: 0.6, ph: 0, fly: 1, real: false, col: pick(DIGIT_COL) });
   } else {
-    candles.push({ d: 4, x: sp.x, y: sp.y, cool: 0.8, ph: 0, fly: 0, from, real: false });
+    candles.push({ d: 4, x: sp.x, y: sp.y, cool: 0.8, ph: 0, fly: 0, from, real: false, col: cakeCol });
   }
   shake = 0.3;
 }
 function chooseSab() {
-  const pool = ['falso', 'lhama', 'sereio', 'dancer'];
+  const pool = ['falso', 'lhama', 'sereio', 'dancer', 'cavalo'];
   if (!careca.hat) pool.push('careca', 'careca');
   const opts = pool.filter(k => k !== lastSab);
   lastSab = pick(opts);
   return lastSab;
 }
-function actorOf(kind) { return kind === 'lhama' ? lhama : kind === 'sereio' ? sereio : kind === 'dancer' ? dancer : kind === 'careca' ? careca : null; }
+function actorOf(kind) { return kind === 'lhama' ? lhama : kind === 'sereio' ? sereio : kind === 'dancer' ? dancer : kind === 'careca' ? careca : kind === 'cavalo' ? cavalo : null; }
 
 function updateSab(dt) {
   if (!sab) return;
@@ -514,6 +579,7 @@ function updateSab(dt) {
     if (k === 'dancer') say('Lá vem o Tio Cá dançando... 🕺', 2);
     if (k === 'lhama') say('A lhama está pulando pro bolo!', 2);
     if (k === 'sereio') say('O sereio pulou da piscina!', 2);
+    if (k === 'cavalo') { say('Olha o Cavalo Junino trotando pro bolo! 🐴', 2); cavalo.bub = 'Anarriê!'; cavalo.bubLeft = 1.6; }
   }
   if (k === 'falso') {
     if (!sab.hit && sab.t > 0.6) { sab.hit = true; sfx('poof'); knockOff(true); say('Ihhh... esse 4 era FALSO! 😜', 2.6); }
@@ -537,6 +603,7 @@ function updateSab(dt) {
       if (k === 'lhama') { sfx('boing'); say(lhama.stage >= 5 ? 'A LHAMADEIRA TORRADEIRA roubou o 4!' : 'A lhama deu um coice no 4!', 3); }
       if (k === 'sereio') { sfx('splash'); burst(CAKE.x, CAKE_BASE - 130, ['#5ad1ff', '#bff0ff', '#fff'], 40, 280); say('SPLASH! O sereio espirrou água e o 4 escorregou!', 3); }
       if (k === 'dancer') { sfx('boing'); say('O Tio Cá veio dançando e chutou o 4! 🕺', 3); }
+      if (k === 'cavalo') { sfx('boing'); tone(700, 0.25, 'sawtooth', 0.05, 0.05, 300); say('O Cavalo Junino deu um coice no 4! 🐴🌽', 3); }
     }
     const q = Math.min(1, (sab.t - go) / back);
     a.x = lerp(tgt.x, sab.from.x, q); a.y = lerp(tgt.y, sab.from.y, q);
@@ -568,13 +635,13 @@ function updatePrank(dt) {
     if (c.fly < 1) { c.fly = Math.min(1, c.fly + dt * 1.5); continue; }
     if (carrying == null && !placed4 && p.stun <= 0 && c.cool <= 0 && Math.hypot(c.x - p.x, c.y - p.y) < 36) {
       if (c.real) {
-        carrying = 4; candles.splice(i, 1);
+        carrying = 4; carryCol = c.col; candles.splice(i, 1);
         say('Você pegou um 4! Leve até o lugar do 1 no bolo!', 3);
         sfx('good'); burst(p.x, p.y - 40, ['#ffd93d', '#fff', DIGIT_COL[4]]);
       } else {
         const sp = randomSpot(170);
         c.from = { x: c.x, y: c.y - 20 }; c.fly = 0; c.x = sp.x; c.y = sp.y; c.cool = 1.2;
-        glitch = 0.45; sfx('bad');
+        glitch = 0.45; wrongSound();
         say(pick(['Esse 4 é falso! 😜', 'GL1TCH! 4 falso!', 'Hmm... esse 4 é de mentirinha!', 'Quase! Mas esse 4 é pirata!']), 2.4);
       }
       break;
@@ -582,7 +649,7 @@ function updatePrank(dt) {
   }
 
   if (carrying === 4 && !placed4 && !sab && nearCake()) {
-    placed4 = true; carrying = null; round4++;
+    placed4 = true; carrying = null; round4++; cakeCol = carryCol;
     sfx('place'); burst(slotX(1), CAKE_BASE - 140, ['#fff', '#ffd93d', DIGIT_COL[4]], 24);
     if (round4 >= N4) return finishPrank();
     say(pick(['42! Será que agora vai...?', 'Agora sim, 42! Né...?', '42 no bolo! Ninguém mexe!']), 2);
@@ -670,6 +737,17 @@ function updatePrank(dt) {
     clampArea(lhama); pushOutCake(lhama);
   }
 
+  // cavalo junino
+  if (!cavalo.busy) {
+    if (!cavalo.tgt || Math.hypot(cavalo.tgt.x - cavalo.x, cavalo.tgt.y - cavalo.y) < 8) cavalo.tgt = randomSpot(0);
+    const dx = cavalo.tgt.x - cavalo.x, dy = cavalo.tgt.y - cavalo.y, m = Math.hypot(dx, dy) || 1;
+    cavalo.x += dx / m * 55 * dt; cavalo.y += dy / m * 55 * dt;
+    if (Math.abs(dx) > 2) cavalo.face = Math.sign(dx);
+    clampArea(cavalo); pushOutCake(cavalo);
+  }
+  cavalo.bubLeft = Math.max(0, cavalo.bubLeft - dt); cavalo.bubT -= dt;
+  if (cavalo.bubT <= 0) { cavalo.bubT = rand(5, 8); cavalo.bub = pick(['Anarriê!', 'Olha a cobra!', 'É mentira!', 'Balancê!', 'Olha a chuva!', 'Iiirrrrí!']); cavalo.bubLeft = 1.8; }
+
   // sereio
   sereio.splashT -= dt;
   if (sereio.inPool && sereio.splashT <= 0) {
@@ -684,9 +762,10 @@ function updatePrank(dt) {
 function finishPrank() {
   state = 'final'; winT = 0; winShown = false; stopMusic();
   burst(slotX(1), CAKE_BASE - 140, DIGIT_COL, 40, 320);
-  say('42 no bolo! FELIZ ANIVERSÁRIO, TIO CÁ! 🎉', 6);
-  $('finalTxt').textContent = `Você achou o 4 verdadeiro depois de ${N4} tentativas. Feliz aniversário pra vocês dois! 🎂🕺`;
+  say('42 no bolo! 🎉', 6);
+  $('finalTxt').textContent = `Você achou o 4 verdadeiro depois de ${N4} tentativas. 42 é o sentido da vida, mas esse jogo não fez sentido algum!`;
   setTimeout(() => sfx('win'), 350);
+  setTimeout(() => { if (state === 'final') playOpt(audFinal); }, 1500);
 }
 
 function updateFx(dt) {
@@ -727,7 +806,7 @@ function drawFlame(x, y, s = 1) {
   ctx.fillStyle = '#fff3a0'; ellipse(x, y + 1 * s, 2.5 * s, 4 * s);
 }
 
-function drawDigitCandle(x, yBottom, d, size, lit, alpha = 1) {
+function drawDigitCandle(x, yBottom, d, size, lit, alpha = 1, col) {
   ctx.save();
   ctx.globalAlpha = alpha;
   ctx.font = `700 ${size}px Fredoka, system-ui, sans-serif`;
@@ -735,7 +814,7 @@ function drawDigitCandle(x, yBottom, d, size, lit, alpha = 1) {
   ctx.lineJoin = 'round';
   ctx.lineWidth = size * 0.17; ctx.strokeStyle = '#2a1a4a'; ctx.strokeText(String(d), x, yBottom);
   ctx.lineWidth = size * 0.08; ctx.strokeStyle = '#fff'; ctx.strokeText(String(d), x, yBottom);
-  ctx.fillStyle = DIGIT_COL[d]; ctx.fillText(String(d), x, yBottom);
+  ctx.fillStyle = col || DIGIT_COL[d]; ctx.fillText(String(d), x, yBottom);
   const top = yBottom - size * 0.74;
   ctx.fillStyle = '#3a2a2a'; ctx.fillRect(x - 1.5, top - 7, 3, 7);
   if (lit) drawFlame(x, top - 13, size / 40);
@@ -801,7 +880,7 @@ function drawCake() {
   ctx.strokeText(name, cx, base - 94); ctx.fillText(name, cx, base - 94);
   const lit = state !== 'play';
   if (pr) {
-    if (placed4) drawDigitCandle(slotX(1), base - 124, 4, 42, true);
+    if (placed4) drawDigitCandle(slotX(1), base - 124, 4, 42, true, 1, cakeCol);
     else drawDigitCandle(slotX(1), base - 124, 4, 42, false, 0.22 + 0.1 * Math.sin(t * 4));
     drawDigitCandle(slotX(2), base - 124, 2, 42, true);
   } else {
@@ -862,7 +941,7 @@ function drawPlayer() {
     ctx.fillText('★', x + Math.cos(a) * 18, y - 80 + Math.sin(a) * 5);
   }
   ctx.restore();
-  if (carrying != null) drawDigitCandle(x + f * 24, y - 22, carrying, 30, false);
+  if (carrying != null) drawDigitCandle(x + f * 24, y - 22, carrying, 30, false, 1, isPrank() ? carryCol : null);
 }
 
 function drawToon(o) {
@@ -1017,11 +1096,14 @@ function drawSereio(sr) {
   const ty = inPool ? y - 6 + bob : y - 18;
   ctx.fillStyle = '#d99a6c'; ctx.fillRect(x - 11, ty - 24, 22, 24);
   ctx.fillStyle = '#d99a6c'; ctx.fillRect(x - 17, ty - 22, 6, 16); ctx.fillRect(x + 11, ty - 22, 6, 16);
-  ctx.fillStyle = '#ffd1e0'; circle(x - 5, ty - 16, 3); circle(x + 5, ty - 16, 3);
+  ctx.fillStyle = '#5a3418'; ctx.fillRect(x - 7, ty - 20, 3, 3); ctx.fillRect(x + 4, ty - 18, 3, 3); ctx.fillRect(x - 1, ty - 14, 3, 3);
+  ctx.fillStyle = '#fff3d6'; for (let i = -8; i <= 8; i += 4) circle(x + i, ty - 22 + Math.abs(i) * 0.25, 2);
   ctx.fillStyle = '#d99a6c'; circle(x, ty - 34, 12);
   ctx.fillStyle = '#7b4fd8'; ctx.fillRect(x - 14, ty - 46, 28, 8); ctx.fillRect(x - 14, ty - 40, 6, 22); ctx.fillRect(x + 8, ty - 40, 6, 22);
   ctx.fillStyle = '#ffd93d'; ctx.beginPath(); ctx.moveTo(x - 8, ty - 46); ctx.lineTo(x - 5, ty - 54); ctx.lineTo(x, ty - 48); ctx.lineTo(x + 5, ty - 54); ctx.lineTo(x + 8, ty - 46); ctx.fill();
   ctx.fillStyle = '#222'; ctx.fillRect(x - 6, ty - 37, 3, 4); ctx.fillRect(x + 3, ty - 37, 3, 4);
+  ctx.fillStyle = '#4a2a12'; ctx.fillRect(x - 12, ty - 33, 24, 6); ctx.fillRect(x - 10, ty - 27, 20, 5); ctx.fillRect(x - 6, ty - 22, 12, 4); ctx.fillRect(x - 12, ty - 40, 3, 8); ctx.fillRect(x + 9, ty - 40, 3, 8);
+  ctx.fillRect(x - 7, ty - 32, 14, 2);
   ctx.fillStyle = '#c4405e'; ctx.fillRect(x - 3, ty - 29, 6, 2);
   ctx.restore();
   if (inPool) { ctx.fillStyle = 'rgba(47,168,224,.85)'; ctx.beginPath(); ctx.ellipse(POOL.x, POOL.y - 2, 50, 15, 0, 0, Math.PI); ctx.fill(); }
@@ -1067,6 +1149,40 @@ function drawLhama(l) {
   }
 }
 
+// Cavalo Junino: roupa de festa junina com cabeça de cavalo
+function drawCavalo(c) {
+  const b = Math.abs(Math.sin(t * 7 + c.x * 0.01)) * 4, f = c.face;
+  ctx.fillStyle = 'rgba(0,0,0,.3)'; ellipse(c.x, c.y + 2, 17, 6);
+  ctx.save(); ctx.translate(c.x, c.y - b); ctx.scale(f, 1);
+  ctx.fillStyle = '#3d6fd1'; ctx.fillRect(-11, -22, 9, 22); ctx.fillRect(2, -22, 9, 22);
+  ctx.fillStyle = '#ff6b6b'; ctx.fillRect(-9, -14, 5, 5); ctx.fillStyle = '#ffd93d'; ctx.fillRect(4, -18, 5, 5);
+  ctx.fillStyle = '#3a2418'; ctx.fillRect(-12, -3, 10, 4); ctx.fillRect(2, -3, 10, 4);
+  ctx.fillStyle = '#d93b3b'; ctx.fillRect(-14, -48, 28, 27);
+  ctx.fillStyle = 'rgba(255,255,255,.55)';
+  for (let i = -12; i < 14; i += 7) ctx.fillRect(i, -48, 2, 27);
+  for (let j = -44; j < -21; j += 7) ctx.fillRect(-14, j, 28, 2);
+  ctx.fillStyle = '#d93b3b'; ctx.fillRect(-20, -46, 6, 18); ctx.fillRect(14, -46, 6, 18);
+  ctx.fillStyle = '#f2c29b'; ctx.fillRect(-20, -29, 6, 5); ctx.fillRect(14, -29, 6, 5);
+  ctx.fillStyle = '#ffd93d'; ctx.beginPath(); ctx.moveTo(-9, -48); ctx.lineTo(9, -48); ctx.lineTo(0, -38); ctx.fill();
+  ctx.fillStyle = '#3a2414'; ctx.fillRect(-12, -86, 6, 36);
+  ctx.fillStyle = '#8b5a2b'; rrect(-9, -84, 20, 34, 6);
+  ctx.fillStyle = '#a86b3c'; rrect(4, -70, 20, 16, 6);
+  ctx.fillStyle = '#3a2418'; ctx.fillRect(18, -64, 3, 3);
+  ctx.fillStyle = '#8b5a2b'; ctx.beginPath(); ctx.moveTo(-6, -84); ctx.lineTo(-3, -96); ctx.lineTo(1, -84); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(3, -84); ctx.lineTo(7, -96); ctx.lineTo(10, -84); ctx.fill();
+  ctx.fillStyle = '#fff'; circle(5, -74, 5); ctx.fillStyle = '#111'; circle(6 + Math.sin(t * 3) * 1.5, -74, 2.5);
+  ctx.fillStyle = '#e8c35a'; ellipse(1, -88, 20, 5); rrect(-9, -100, 20, 12, 4);
+  ctx.fillStyle = '#d93b3b'; ctx.fillRect(-9, -92, 20, 3);
+  ctx.restore();
+  if (c.bubLeft > 0 && c.bub) {
+    ctx.font = '700 13px Fredoka, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const w = ctx.measureText(c.bub).width + 14, bx = c.x, by = c.y - b - 116;
+    ctx.fillStyle = '#fff'; rrect(bx - w / 2, by - 11, w, 22, 8);
+    ctx.beginPath(); ctx.moveTo(bx - 4, by + 10); ctx.lineTo(bx + 4, by + 10); ctx.lineTo(bx, by + 17); ctx.fill();
+    ctx.fillStyle = '#2a1a4a'; ctx.fillText(c.bub, bx, by);
+  }
+}
+
 function drawCandleOnFloor(c) {
   let x = c.x, y = c.y;
   if (c.fly < 1 && c.from) {
@@ -1077,7 +1193,7 @@ function drawCandleOnFloor(c) {
     ctx.fillStyle = 'rgba(0,0,0,.3)'; ellipse(x, y + 2, 14, 5);
     y += Math.sin(t * 3 + c.ph) * 3 - 3;
   }
-  drawDigitCandle(x, y, c.d, 46, false);
+  drawDigitCandle(x, y, c.d, 46, false, 1, c.col);
 }
 
 function wrapLines(text, maxW) {
@@ -1167,6 +1283,7 @@ function draw() {
     for (const h of hats) ents.push({ y: h.y, f: () => drawFloorHat(h) });
     ents.push({ y: careca.y, f: () => drawCareca(careca) });
     ents.push({ y: lhama.y, f: () => drawLhama(lhama) });
+    ents.push({ y: cavalo.y, f: () => drawCavalo(cavalo) });
     ents.push({ y: dancer.y, f: drawDancerInGame });
     ents.push({ y: sereio.inPool ? POOL.y : sereio.y + 1, f: () => drawSereio(sereio) });
   }
@@ -1205,6 +1322,8 @@ function draw() {
     const g = ctx.createRadialGradient(careca.x, careca.y - 66, 10, careca.x, careca.y - 66, 900);
     g.addColorStop(0, `rgba(255,255,255,${a})`); g.addColorStop(1, `rgba(255,252,235,${a * 0.97})`);
     ctx.fillStyle = g; ctx.fillRect(-20, -20, W + 40, H + 40);
+    ctx.save(); ctx.globalAlpha = a * 0.6; ctx.font = 'italic 600 22px Fredoka, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#b39a55'; ctx.fillText('o acerto de um calvo de mente brilhante', W / 2, H - 64); ctx.restore();
   }
   if (booT > 0) {
     ctx.save(); ctx.translate(W / 2, H / 2); const s = 1 + (0.8 - booT) * 0.6; ctx.scale(s, s);
@@ -1236,12 +1355,15 @@ function loop(now) {
   else if (state === 'prank') updatePrank(dt);
   updateFx(dt);
   draw();
+  const showPad = touchMode && (state === 'play' || state === 'prank');
+  if (showPad === pad.classList.contains('hidden')) pad.classList.toggle('hidden', !showPad);
+  if (!showPad && padV) { padV = null; knob.style.transform = ''; }
   requestAnimationFrame(loop);
 }
 
 function start() {
   audioOn();
-  stopMusic(); vid.pause();
+  stopMusic(); vid.pause(); audFinal.pause(); audErrou.pause();
   reset();
   state = 'play';
   ['start', 'win', 'aviso', 'final', 'vidwrap', 'skip'].forEach(id => $(id).classList.add('hidden'));
