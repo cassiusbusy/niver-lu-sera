@@ -63,7 +63,7 @@
     <div class="tag">⚠ AVISO URGENTE ⚠</div>
     <h1>A FESTA AGORA É DO TIO CÁ!</h1>
     <p>Agora é o aniversário do Tio Cá! Ele vai fazer <b>42</b>! Tire o 1 do bolo e coloque um <b>4</b> no lugar.</p>
-    <p class="small">Só que todas as velas viraram 4... e só alguns são verdadeiros. Cuidado com o careca brilhante: chapéu ou peruca ajuda (enquanto não cair!).</p>
+    <p class="small">Só que todas as velas viraram 4... e só alguns são verdadeiros. Cuidado com o careca: ele carrega um raio na careca, te acerta e depois vem o clarão. Chapéu ou peruca ajuda (enquanto não cair!).</p>
     <button class="big" id="bora">BORA!</button>
   </div>
 </div>
@@ -114,6 +114,7 @@ const CAKE = { x: 500, y: 380, w: 240, h: 56 };
 const CAKE_BASE = 400;
 const DIGIT_COL = ['#ff6b6b','#ffd93d','#4cd964','#5ad1ff','#c39bff','#ff9f43','#ff7eb6','#1dd1a1','#f368e0','#54a0ff'];
 const POOL = { x: 112, y: 560 };
+const CH = 2.5;   // tempo que o careca carrega o raio
 const DANCER_HOME = { x: 830, y: 236 };
 const HAT_NAME = { cartola: 'a cartola', bone: 'o boné', afro: 'a peruca black power', loira: 'a peruca loira' };
 
@@ -312,9 +313,10 @@ function hitPlayer(src, kind) {
     const sp = randomSpot(220);
     candles.push({ d, x: sp.x, y: sp.y, cool: 0.9, ph: 0, fly: 0, from, real: true });
     carrying = null;
-    say(kind === 'bot' ? `BUUU! O Sr. Confete te assustou e a vela ${d} voou longe!` : `Um toon esbarrou em você! A vela ${d} caiu!`, 3.2);
+    say(kind === 'bot' ? `BUUU! O Sr. Confete te assustou e a vela ${d} voou longe!` : kind === 'raio' ? `ZAP! O raio da careca te acertou e a vela ${d} caiu!` : `Um toon esbarrou em você! A vela ${d} caiu!`, 3.2);
   } else {
-    say(kind === 'bot' ? 'BUUU! Cuidado com o Sr. Confete no escuro!' : pick(['Ei! Os toons querem brincar com você!', 'Opa! Um toon te deu um esbarrão!', 'Os toons estão bagunçando a festa!']), 2.6);
+    if (kind === 'raio') say('ZAP! O raio da careca te acertou!', 2.6);
+    else say(kind === 'bot' ? 'BUUU! Cuidado com o Sr. Confete no escuro!' : pick(['Ei! Os toons querem brincar com você!', 'Opa! Um toon te deu um esbarrão!', 'Os toons estão bagunçando a festa!']), 2.6);
   }
   if (kind === 'bot') {
     shake = 0.6; flash = 0.35; booT = 0.8; sfx('scare');
@@ -474,7 +476,7 @@ function startPrank() {
 function shuffleReal() {
   candles.forEach(c => { c.real = false; });
   const pool = candles.slice().sort(() => Math.random() - 0.5);
-  pool.slice(0, Math.min(3, pool.length)).forEach(c => { c.real = true; });
+  pool.slice(0, Math.min(2, pool.length)).forEach(c => { c.real = true; });
   real4T = rand(5, 8);
 }
 function knockOff(poof) {
@@ -507,7 +509,7 @@ function updateSab(dt) {
     sab.started = true;
     if (a) { sab.from = { x: a.x, y: a.y }; a.busy = true; }
     if (k === 'sereio') { sereio.inPool = false; }
-    if (k === 'careca') { careca.charge = 0.9; sfx('zap'); say('Ihh... a careca do careca está carregando! ⚡', 2); }
+    if (k === 'careca') { careca.charge = CH; careca.zapT = 0; say('⚡ O careca está carregando um raio... e está mirando no bolo!', CH); }
     if (k === 'falso') { glitch = 0.5; sfx('bad'); }
     if (k === 'dancer') say('Lá vem o Tio Cá dançando... 🕺', 2);
     if (k === 'lhama') say('A lhama está pulando pro bolo!', 2);
@@ -519,8 +521,8 @@ function updateSab(dt) {
     return;
   }
   if (k === 'careca') {
-    if (!sab.hit && sab.t > 0.9) { sab.hit = true; whiteT = 1.8; sfx('glare'); knockOff(false); say('O reflexo da careca derrubou o 4! Dá um chapéu ou peruca pra ele!', 3.2); }
-    if (sab.t > 2.2) endSab();
+    if (!sab.hit && sab.t > CH + 0.05) { sab.hit = true; knockOff(false); say('ZAP! O raio da careca acertou o 4! Dá um chapéu ou peruca pra ele!', 3.4); }
+    if (sab.t > CH + 2.2) endSab();
     return;
   }
   const tgt = { x: CAKE.x + (sab.from.x < CAKE.x ? -70 : 70), y: k === 'sereio' ? CAKE.y - 10 : CAKE.y + 48 };
@@ -622,16 +624,30 @@ function updatePrank(dt) {
     }
     if (!careca.hat) {
       careca.cd -= dt;
-      if (careca.cd <= 0 && careca.charge <= 0) { careca.charge = 0.9; careca.cd = rand(8, 11); sfx('zap'); say('A careca está brilhando... ⚡', 1.5); }
+      if (careca.cd <= 0 && careca.charge <= 0) { careca.charge = CH; careca.zapT = 0; careca.cd = rand(9, 12); say('⚡ O careca está carregando um raio... FOGE!', CH); }
     }
   }
   if (careca.charge > 0) {
     careca.charge -= dt;
-    if (careca.charge <= 0 && !(sab && sab.kind === 'careca')) {
-      whiteT = 1.8; sfx('glare');
-      if (!hintGiven) { hintGiven = true; say('AAAH, o reflexo! Tem chapéus e perucas pelo salão... o careca precisa de um!', 4); }
-      else say('Reflexo da careca! 😵', 2);
-      if (dist(careca, p) < 150 && p.inv <= 0) hitPlayer(careca, 'toon');
+    careca.zapT -= dt;
+    if (careca.zapT <= 0) { careca.zapT = 0.25; const q = 1 - careca.charge / CH; tone(250 + q * 1100, 0.14, 'sawtooth', 0.03 + q * 0.03, 0, 500 + q * 1500); }
+    if (careca.charge <= 0) {
+      const isSab = !!(sab && sab.kind === 'careca');
+      careca.bolt = { t: 0.55, tx: isSab ? slotX(1) : p.x, ty: isSab ? CAKE_BASE - 150 : p.y - 40, sab: isSab };
+      sfx('zap'); tone(110, 0.45, 'sawtooth', 0.12, 0, 40); shake = 0.4;
+      burst(careca.bolt.tx, careca.bolt.ty, ['#fff59d', '#fff', '#ffd93d'], 22, 240);
+      if (!isSab) { if (p.inv <= 0) hitPlayer(careca, 'raio'); else say('O raio da careca passou raspando!', 2); }
+    }
+  }
+  if (careca.bolt) {
+    careca.bolt.t -= dt;
+    if (careca.bolt.t <= 0) {
+      const wasSab = careca.bolt.sab; careca.bolt = null;
+      whiteT = 1.9; sfx('glare');
+      if (!wasSab) {
+        if (!hintGiven) { hintGiven = true; say('Depois do raio... o CLARÃO da careca! Tem chapéus e perucas pelo salão: dá um pra ele!', 4.5); }
+        else say('Raio e depois CLARÃO! 😵 Um chapéu resolveria...', 2.6);
+      }
     }
   }
 
@@ -961,9 +977,15 @@ function drawCareca(c) {
     if (Math.sin(t * 3) > 0.6) { ctx.fillStyle = '#fff'; ctx.font = '700 12px Fredoka, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('✦', x + 10, y - 76 - bob); }
   }
   if (c.charge > 0 && !c.hat) {
-    ctx.fillStyle = 'rgba(255,245,157,.35)'; circle(x, y - 70, 26 + Math.sin(t * 40) * 4);
+    const q = 1 - c.charge / CH;
+    ctx.fillStyle = `rgba(255,245,157,${0.2 + q * 0.4})`; circle(x, y - 64, 16 + q * 34 + Math.sin(t * 40) * 4);
+    ctx.fillStyle = `rgba(255,255,255,${0.4 + q * 0.6})`; circle(x, y - 64, 10 + q * 8);
+    ctx.fillStyle = '#1b1036'; rrect(x - 26, y - 112, 52, 9, 4);
+    ctx.fillStyle = q > 0.75 && Math.sin(t * 30) > 0 ? '#fff' : '#ffd93d'; rrect(x - 24, y - 110, 48 * q, 5, 3);
+    ctx.font = '700 18px Fredoka, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#ffd93d'; ctx.fillText('⚡', x + Math.sin(t * 25) * 2, y - 124);
     ctx.strokeStyle = '#fff59d'; ctx.lineWidth = 3; ctx.lineJoin = 'round';
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 2 + Math.floor(q * 7); i++) {
       let px = x, py = y - 72; const a = -Math.PI / 2 + rand(-1.2, 1.2);
       ctx.beginPath(); ctx.moveTo(px, py);
       for (let k = 0; k < 4; k++) { px += Math.cos(a) * 12 + rand(-8, 8); py += Math.sin(a) * 12 + rand(-6, 6); ctx.lineTo(px, py); }
@@ -1166,6 +1188,17 @@ function draw() {
   }
   ctx.globalAlpha = 1;
 
+  if (careca && careca.bolt) {
+    const b = careca.bolt, sx = careca.x, sy = careca.y - 72;
+    if (!b.sab) { b.tx = player.x; b.ty = player.y - 40; }
+    for (const [w, col] of [[14, 'rgba(255,245,157,.35)'], [6, '#fff59d'], [2.5, '#fff']]) {
+      ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(sx, sy);
+      const n = 9;
+      for (let i = 1; i < n; i++) { const k = i / n; ctx.lineTo(lerp(sx, b.tx, k) + Math.sin(i * 7.3 + Math.floor(t * 30)) * 16, lerp(sy, b.ty, k) + Math.cos(i * 5.1 + Math.floor(t * 30)) * 10); }
+      ctx.lineTo(b.tx, b.ty); ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(255,255,255,.8)'; circle(b.tx, b.ty, 14 + Math.sin(t * 50) * 4);
+  }
   if (flash > 0) { ctx.fillStyle = `rgba(255,60,90,${flash})`; ctx.fillRect(-20, -20, W + 40, H + 40); }
   if (whiteT > 0 && careca) {
     const a = Math.min(1, whiteT / 0.7);
