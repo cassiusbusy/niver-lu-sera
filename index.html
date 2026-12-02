@@ -453,7 +453,7 @@ function updateGame(dt) {
       } else {
         const sp = randomSpot(170);
         c.from = { x: c.x, y: c.y - 20 }; c.fly = 0; c.x = sp.x; c.y = sp.y; c.cool = 1.2;
-        glitch = 0.45; wrongSound();
+        glitch = 0.45; sfx('bad');
         say(pick([`Hmm... essa é a vela ${c.d}. Não é essa!`, `Vela ${c.d}? Errou! Procure o 1 e o 2!`, `GL1TCH! A vela ${c.d} fugiu!`]), 2.8);
       }
       break;
