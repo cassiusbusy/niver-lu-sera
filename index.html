@@ -763,7 +763,7 @@ function finishPrank() {
   state = 'final'; winT = 0; winShown = false; stopMusic();
   burst(slotX(1), CAKE_BASE - 140, DIGIT_COL, 40, 320);
   say('42 no bolo! 🎉', 6);
-  $('finalTxt').textContent = `Você achou o 4 verdadeiro depois de ${N4} tentativas. 42 é o sentido da vida, mas esse jogo não fez sentido algum! - Pergunte sobre a data e o local da festa por whatsapp`;
+  $('finalTxt').textContent = `Você achou o 4 verdadeiro depois de ${N4} tentativas. Pergunte sobre a data e o local da festa por whatsapp usando a palavra: LHAMADEIRA TORRADEIRA`;
   setTimeout(() => sfx('win'), 350);
   setTimeout(() => { if (state === 'final') playOpt(audFinal); }, 1500);
 }
