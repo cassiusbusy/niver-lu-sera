@@ -746,7 +746,7 @@ function updatePrank(dt) {
     clampArea(cavalo); pushOutCake(cavalo);
   }
   cavalo.bubLeft = Math.max(0, cavalo.bubLeft - dt); cavalo.bubT -= dt;
-  if (cavalo.bubT <= 0) { cavalo.bubT = rand(5, 8); cavalo.bub = pick(['Anarriê!', 'Olha o brainrot!', 'É mentira!', 'Balancê!', 'Olha a chuva!', 'Iiirrrrí!']); cavalo.bubLeft = 1.8; }
+  if (cavalo.bubT <= 0) { cavalo.bubT = rand(5, 8); cavalo.bub = pick(['JAAAMES BAXTER!', 'Olha o brainrot!', 'É mentira!', 'Não sou primo do Bo Horse', 'Olha a chuva!']); cavalo.bubLeft = 1.8; }
 
   // sereio
   sereio.splashT -= dt;
@@ -763,7 +763,7 @@ function finishPrank() {
   state = 'final'; winT = 0; winShown = false; stopMusic();
   burst(slotX(1), CAKE_BASE - 140, DIGIT_COL, 40, 320);
   say('42 no bolo! 🎉', 6);
-  $('finalTxt').textContent = `Você achou o 4 verdadeiro depois de ${N4} tentativas. 42 é o sentido da vida, mas esse jogo não fez sentido algum! - Pergunte sobre a data e o local por whatsapp`;
+  $('finalTxt').textContent = `Você achou o 4 verdadeiro depois de ${N4} tentativas. 42 é o sentido da vida, mas esse jogo não fez sentido algum! - Pergunte sobre a data e o local da festa por whatsapp`;
   setTimeout(() => sfx('win'), 350);
   setTimeout(() => { if (state === 'final') playOpt(audFinal); }, 1500);
 }
